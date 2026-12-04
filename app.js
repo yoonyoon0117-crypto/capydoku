@@ -257,13 +257,16 @@
     );
   }
 
-  function propCrown() {
-    return (
+  function propCrown(plain) {
+    var crown =
       '<path d="M21.2 14.2V6.4l5.4 3.5L32 3.6l5.4 6.3 5.4-3.5v7.8z" fill="#ffd24d" stroke="#e2a52e" stroke-width="0.9" stroke-linejoin="round"/>' +
       '<rect x="21.2" y="12.4" width="21.6" height="3.6" rx="1.8" fill="#ffc93c" stroke="#e2a52e" stroke-width="0.8"/>' +
       '<circle cx="32" cy="14.2" r="1.3" fill="#f4566b"/>' +
       '<circle cx="26" cy="14.2" r="1" fill="#6cb6ff"/>' +
-      '<circle cx="38" cy="14.2" r="1" fill="#7bd389"/>' +
+      '<circle cx="38" cy="14.2" r="1" fill="#7bd389"/>';
+    if (plain) return crown;
+    return (
+      crown +
       '<path d="' + sparklePath(14.6, 6.8, 2.6) + '" fill="#ffe08a"/>' +
       '<path d="' + sparklePath(49.8, 4.4, 2) + '" fill="#ffe08a" opacity="0.9"/>'
     );
@@ -333,6 +336,63 @@
     return out;
   }
 
+  /* ---------------------------------------------- 🌱 성장 장식 (Lv.2·Lv.3) */
+  /* Lv.2 — a tiny chick buddy. It perches on the LEFT ear by default, so the
+     tangerine/ribbon/strawberry on the right ear keeps its place. Skins whose
+     left ear is already taken (flower's daisy) put it on the right instead,
+     and tall headwear (towel, nightcap, rainbow) nudges it out to the edge. */
+  var BUDDY_SPOT = {
+    flower: { x: 50.6, y: 9.0, flip: true },
+    onsen: { x: 9.4, y: 11.8 },
+    sleepy: { x: 7.8, y: 13.4 },
+    rainbow: { x: 7.6, y: 12.2 },
+    crown: { x: 12.2, y: 8.8 },
+    star: { x: 14.6, y: 9.2 }
+  };
+
+  function growthBuddy(key) {
+    var spot = BUDDY_SPOT[key] || { x: 14.6, y: 9.1 };
+    var s = 0.64;
+    return (
+      '<g class="grow-buddy" transform="translate(' + num(spot.x) + ' ' + num(spot.y) + ') scale(' +
+      num(spot.flip ? -s : s) + ' ' + s + ') translate(-46.6 -9.6)">' + propChick() + '</g>'
+    );
+  }
+
+  /* Lv.3 — a golden crown and a few soft sparkles above the head */
+  var CROWN_SPOT = {
+    crown: null, /* the royal skin already wears one — Lv.3 adds the sparkles */
+    onsen: { base: 12.8, s: 0.78 },
+    sleepy: { base: 12.6, s: 0.76 },
+    chick: { base: 14.8, s: 0.8, x: 29.4 },
+    rainbow: { base: 11.8, s: 0.72 },
+    flower: { base: 14.8, s: 0.84 },
+    star: { base: 14.8, s: 0.84 }
+  };
+
+  function growthCrown(key) {
+    var spot = CROWN_SPOT[key] === undefined ? { base: 15.4, s: 0.96 } : CROWN_SPOT[key];
+    var spark = function (x, y, r, o) {
+      return '<path d="' + sparklePath(x, y, r) + '" fill="#ffe08a"' + (o ? ' opacity="' + o + '"' : '') + '/>';
+    };
+    if (!spot) {
+      /* already royal: just let it twinkle around the existing crown */
+      return '<g class="grow-spark">' + spark(45.2, 6.4, 2) + spark(32, 1.6, 1.5) + spark(19.4, 6.2, 1.6, 0.85) + '</g>';
+    }
+    var cx = spot.x || 32;
+    var top = spot.base - 12.4 * spot.s;
+    var half = 10.8 * spot.s;
+    return (
+      '<g class="grow-crown" transform="translate(' + num(cx) + ' ' + num(spot.base) + ') scale(' + spot.s +
+      ') translate(-32 -16)">' + propCrown(true) + '</g>' +
+      '<g class="grow-spark">' +
+      spark(num(cx + half + 2.4), num(top + 3.4), 1.9) +
+      spark(num(cx + 3.6), num(top - 1.1), 1.4) +
+      spark(num(cx - half + 1.4), num(top + 0.6), 1.3, 0.85) +
+      '</g>'
+    );
+  }
+
   var SKIN_ART = {
     default: function (p) {
       return capyBody(p) + capyCheeks(p) + capyNose(p) + mouthSmile(p) + eyesRound(p) + propTangerine();
@@ -381,12 +441,18 @@
 
   var SKIN_PALETTE_OF = { default: 'warm', onsen: 'warm', ribbon: 'warm', strawberry: 'warm', perfect: 'warm', clover: 'warm', chick: 'sun', flower: 'cream', sleepy: 'warm', moon: 'night', star: 'night', crown: 'sun', rainbow: 'cream' };
 
-  function skinSvg(key) {
-    var draw = SKIN_ART[key] || SKIN_ART.default;
-    var p = SKIN_PALETTES[SKIN_PALETTE_OF[key]] || SKIN_PALETTES.warm;
+  /* level 1 is the plain capybara, 2 adds the chick buddy, 3 the gold crown */
+  function skinSvg(key, level) {
+    var safeKey = SKIN_ART[key] ? key : 'default';
+    var lv = Math.min(3, Math.max(1, Math.floor(Number(level) || 1)));
+    var draw = SKIN_ART[safeKey];
+    var p = SKIN_PALETTES[SKIN_PALETTE_OF[safeKey]] || SKIN_PALETTES.warm;
+    var art = draw(p);
+    if (lv >= 2) art += growthBuddy(safeKey);
+    if (lv >= 3) art += growthCrown(safeKey);
     return (
-      '<svg class="capi" data-skin="' + (SKIN_ART[key] ? key : 'default') + '" viewBox="0 0 64 64" ' +
-      'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + draw(p) + '</svg>'
+      '<svg class="capi" data-skin="' + safeKey + '" data-lv="' + lv + '" viewBox="0 0 64 64" ' +
+      'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + art + '</svg>'
     );
   }
 
@@ -486,9 +552,16 @@
   var SVG_CACHE = {};
   var LOCKED_SVG = '';
 
-  function skinSvgCached(key) {
-    if (!SVG_CACHE[key]) SVG_CACHE[key] = skinSvg(key);
-    return SVG_CACHE[key];
+  function skinSvgCached(key, level) {
+    var lv = Math.min(3, Math.max(1, Math.floor(Number(level) || 1)));
+    var id = key + ':' + lv;
+    if (!SVG_CACHE[id]) SVG_CACHE[id] = skinSvg(key, lv);
+    return SVG_CACHE[id];
+  }
+
+  /* the equipped capybara at the growth stage it has earned */
+  function activeSkinSvg() {
+    return skinSvgCached(stats.skins.active, growthLevel(stats.skins.active));
   }
 
   function lockedSvgCached() {
@@ -528,7 +601,8 @@
       cleared: 0, best: {}, streak: 0, lastDaily: null, dailyDone: {},
       perfectClears: 0, longClears: 0, sizeClears: {},
       perfectByTier: { easy: 0, hard: 0 },
-      skins: { unlocked: ['default'], active: 'default' }
+      skins: { unlocked: ['default'], active: 'default' },
+      growth: {}
     };
   }
 
@@ -649,6 +723,23 @@
     });
     if (typeof skins.active !== 'string' || skins.unlocked.indexOf(skins.active) === -1) skins.active = 'default';
     stats.skins = skins;
+    if (!stats.growth || typeof stats.growth !== 'object') stats.growth = {};
+    Object.keys(stats.growth).forEach(function (k) {
+      if (!SKIN_ART[k]) {
+        delete stats.growth[k];
+        return;
+      }
+      var g = stats.growth[k];
+      if (!g || typeof g !== 'object') {
+        stats.growth[k] = { level: 1, streak: 0 };
+        return;
+      }
+      g.level = Math.min(3, Math.max(1, Math.floor(Number(g.level) || 1)));
+      g.streak = Math.max(0, Math.floor(Number(g.streak) || 0));
+      /* a saved streak always implies the level it earned */
+      var implied = g.streak >= 5 ? 3 : g.streak >= 3 ? 2 : 1;
+      if (g.level < implied) g.level = implied;
+    });
     writeJSON(KEY.stats, stats);
   }
 
@@ -844,7 +935,7 @@
   }
 
   function renderBoard() {
-    var capyHtml = skinSvgCached(stats.skins.active);
+    var capyHtml = activeSkinSvg();
     for (var i = 0; i < cellEls.length; i++) {
       var v = state.board[i];
       var html = '';
@@ -1053,6 +1144,14 @@
   function mistake(index) {
     state.seeds = Math.max(0, state.seeds - 1);
     state.lost = (state.lost || 0) + 1;
+    /* a lost tangerine breaks the running mistake-free streak, but the level
+       already earned for this capybara stays */
+    var growth = activeGrowth();
+    var brokenStreak = growth.streak;
+    if (brokenStreak) {
+      growth.streak = 0;
+      writeJSON(KEY.stats, stats);
+    }
     var conflicts = E.conflictingCells(puzzleRef(), capybaras(), index);
     var message = mistakeReason(index, conflicts);
 
@@ -1072,7 +1171,7 @@
       }, 960);
     });
 
-    toast(message + ' 🍊 -1');
+    toast(message + ' 🍊 -1' + (brokenStreak ? ' · 무실수 연승 끊김' : ''));
     vibrate(state.seeds === 0 ? [20, 60, 20] : 20);
     saveProgress();
 
@@ -1128,11 +1227,16 @@
     }
 
     writeJSON(KEY.stats, stats);
+    /* a flawless clear grows the equipped capybara (Lv.2 at 3, Lv.3 at 5) */
+    var growthStep = advanceGrowth(!state.lost);
+    writeJSON(KEY.stats, stats);
     /* only the book that was just cleared can hand out a new capybara */
     collectionTier = tier;
     var freshSkins = evaluateUnlocks(tier);
     updateDailyBadge();
     saveProgressNow();
+    /* wear the new stage right away on the badge, the board and the win sheet */
+    applySkin();
 
     el.winTime.textContent = formatTime(time);
     el.winBest.textContent = formatTime(stats.best[state.difficulty]);
@@ -1141,6 +1245,7 @@
       ? '오늘의 퍼즐을 풀었어요. 카피바라가 귤을 찾았어요 🍊'
       : '카피바라가 귤을 찾았어요 🍊';
     showWinUnlocks(freshSkins);
+    showWinGrowth(growthStep);
     openSheet('sheetWin');
     partyBurst();
     vibrate([12, 40, 12, 40, 24]);
@@ -1310,6 +1415,67 @@
 
   // ---------------------------------------------------------------- 도감
 
+  /* ------------------------------------------------- 🌱 성장 (무실수 연승) */
+  /* Each capybara grows on its own: every clear without losing a tangerine
+     adds one to that skin's streak — Lv.2 (단짝 병아리) at 3, Lv.3 (황금 왕관)
+     at 5. A level, once reached, is kept forever; only the running streak
+     goes back to 0 when a tangerine is lost. */
+  var GROWTH_LABEL = { 1: 'Lv.1 기본', 2: 'Lv.2 단짝', 3: 'Lv.3 왕관' };
+  var GROWTH_NEED = { 1: 3, 2: 3, 3: 5 }; /* streak needed to reach each level */
+
+  function growthOf(key) {
+    var all = stats.growth;
+    if (!all || typeof all !== 'object') all = stats.growth = {};
+    var g = all[key];
+    if (!g || typeof g !== 'object') g = all[key] = { level: 1, streak: 0 };
+    g.level = Math.min(3, Math.max(1, Math.floor(Number(g.level) || 1)));
+    g.streak = Math.max(0, Math.floor(Number(g.streak) || 0));
+    var implied = g.streak >= 5 ? 3 : g.streak >= 3 ? 2 : 1;
+    if (g.level < implied) g.level = implied;
+    return g;
+  }
+
+  function growthLevel(key) {
+    return growthOf(key).level;
+  }
+
+  function activeGrowth() {
+    return growthOf(stats.skins.active);
+  }
+
+  function growthLabel(level) {
+    return GROWTH_LABEL[level] || GROWTH_LABEL[1];
+  }
+
+  /* how many mistake-free clears this skin still needs for its next level */
+  function growthNext(g) {
+    if (g.level >= 3) return { level: 3, need: 5, left: 0, done: true };
+    var next = g.level + 1;
+    var need = GROWTH_NEED[next];
+    return { level: next, need: need, left: Math.max(0, need - g.streak), done: false };
+  }
+
+  function growthPercent(g) {
+    if (g.level >= 3) return 100;
+    var next = growthNext(g);
+    return Math.max(0, Math.min(100, Math.round((g.streak / next.need) * 100)));
+  }
+
+  /* called on every clear: a flawless one builds the streak, a messy one has
+     already been reset by the lost tangerine */
+  function advanceGrowth(flawless) {
+    var g = activeGrowth();
+    if (!flawless) {
+      if (g.streak) g.streak = 0;
+      return null;
+    }
+    g.streak += 1;
+    var implied = g.streak >= 5 ? 3 : g.streak >= 3 ? 2 : 1;
+    var leveled = implied > g.level;
+    if (leveled) g.level = implied;
+    return { key: stats.skins.active, streak: g.streak, level: g.level, leveled: leveled };
+  }
+
   function isUnlocked(key) {
     return stats.skins.unlocked.indexOf(key) !== -1;
   }
@@ -1350,13 +1516,14 @@
     writeJSON(KEY.stats, stats);
     applySkin();
     renderCollection();
+    renderGrow();
     return true;
   }
 
   /* the equipped capybara is used on the board, the brand badge, the 카피바라
      mode button and the win sheet */
   function applySkin() {
-    var svg = skinSvgCached(stats.skins.active);
+    var svg = activeSkinSvg();
     el.brandBadge.innerHTML = svg;
     el.winCapi.innerHTML = svg;
     var placeMode = $('.mode[data-mode="place"]');
@@ -1382,7 +1549,8 @@
 
   function renderCollection() {
     if (!el.collectGrid) return;
-    var tier = collectionTier === 'hard' ? 'hard' : 'easy';
+    var view = collectionTier === 'hard' ? 'hard' : collectionTier === 'grow' ? 'grow' : 'easy';
+    var tier = view === 'hard' ? 'hard' : 'easy';
     var list = skinsForTier(tier);
     var total = list.length;
     var have = tierHave(tier);
@@ -1390,11 +1558,19 @@
 
     if (el.collectTabs) {
       $$('.collect-tab', el.collectTabs).forEach(function (btn) {
-        var on = btn.dataset.tier === tier;
+        var on = btn.dataset.tier === view;
         btn.classList.toggle('active', on);
         btn.setAttribute('aria-selected', on ? 'true' : 'false');
         btn.tabIndex = on ? 0 : -1;
       });
+    }
+
+    if (el.collectTitle) el.collectTitle.textContent = view === 'grow' ? '🌱 카피바라 키우기' : '🏆 카피바라 도감';
+    if (el.collectPanel) el.collectPanel.hidden = view === 'grow';
+    if (el.growPanel) el.growPanel.hidden = view !== 'grow';
+    if (view === 'grow') {
+      renderGrow();
+      return;
     }
 
     el.collectSummary.innerHTML = '수집 현황 <b>' + have + ' / ' + total + '</b> · ' + label + ' 레벨 클리어 ' + tierClears(stats, tier) + '판';
@@ -1410,10 +1586,15 @@
       var fresh = newSkinKeys.indexOf(skin.key) !== -1;
       var p = skin.progress(stats);
       var ratio = p.need ? Math.min(1, p.have / p.need) : 0;
-      var cls = 'skin-card ' + (unlocked ? 'is-unlocked' : 'is-locked') + (active ? ' is-active' : '');
+      var grow = growthOf(skin.key);
+      var cls = 'skin-card ' + (unlocked ? 'is-unlocked' : 'is-locked') + (active ? ' is-active' : '') +
+        (unlocked && grow.level >= 3 ? ' is-max' : '');
       var label = unlocked
         ? skin.name + (active ? ' 사용 중' : ' 장착하기')
         : skin.name + ' 잠김, ' + skin.cond;
+      var lvChip = unlocked
+        ? '<span class="skin-lv' + (grow.level >= 3 ? ' is-max' : '') + '">' + (grow.level >= 3 ? '👑 MAX' : 'Lv.' + grow.level) + '</span>'
+        : '';
       var foot = unlocked
         ? '<span class="skin-state">' + (active ? '사용 중' : '장착') + '</span>'
         : '<span class="skin-bar"><i style="width:' + Math.round(ratio * 100) + '%"></i></span>' +
@@ -1422,14 +1603,101 @@
         '<button class="' + cls + '" type="button" data-skin="' + skin.key + '"' +
         (unlocked ? '' : ' disabled') + ' aria-label="' + label + '"' +
         (unlocked ? ' aria-pressed="' + (active ? 'true' : 'false') + '"' : '') + '>' +
-        '<span class="skin-art">' + (unlocked ? skinSvgCached(skin.key) : lockedSvgCached()) +
-        (fresh ? '<span class="skin-new">NEW</span>' : '') + '</span>' +
+        '<span class="skin-art">' + (unlocked ? skinSvgCached(skin.key, grow.level) : lockedSvgCached()) +
+        (fresh ? '<span class="skin-new">NEW</span>' : '') + lvChip + '</span>' +
         '<b class="skin-name">' + skin.name + '</b>' +
         '<span class="skin-cond">' + (unlocked ? skin.cond + ' ✓' : skin.cond) + '</span>' +
         '<span class="skin-foot">' + foot + '</span>' +
         '</button>'
       );
     }).join('');
+  }
+
+  /* 🌱 키우기 — the equipped capybara's growth, the three stages and every
+     unlocked capybara you are raising (tap a card to wear it) */
+  function renderGrow() {
+    if (!el.growHero) return;
+    var key = stats.skins.active;
+    var skin = skinByKey(key);
+    var g = growthOf(key);
+    var next = growthNext(g);
+    var pct = growthPercent(g);
+    var streakLine = g.streak
+      ? '🔥 현재 무실수 <b>' + g.streak + '</b>연승'
+      : '🔥 아직 무실수 연승이 없어요';
+    var nextLine;
+    if (next.done) nextLine = '👑 최고 레벨 · 5연승 달성!';
+    else if (next.level === 2) nextLine = '🐥 단짝 병아리까지 ' + next.left + '판';
+    else nextLine = '👑 황금 왕관까지 ' + next.left + '판';
+
+    el.growHero.dataset.level = String(g.level);
+    el.growHero.innerHTML =
+      '<span class="grow-hero-tag">🌱 지금 키우는 카피바라</span>' +
+      '<div class="grow-hero-main">' +
+        '<span class="grow-hero-art">' + skinSvgCached(key, g.level) + '</span>' +
+        '<span class="grow-hero-info">' +
+          '<b class="grow-hero-name">' + skin.name + '</b>' +
+          '<span class="grow-hero-level">' + growthLabel(g.level) + '</span>' +
+          '<span class="grow-hero-streak">' + streakLine + '</span>' +
+          '<span class="grow-hero-next">' + nextLine + '</span>' +
+        '</span>' +
+      '</div>' +
+      '<div class="grow-hero-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + next.need +
+      '" aria-valuenow="' + Math.min(g.streak, next.need) + '" aria-label="다음 성장까지 무실수 연승">' +
+      '<i style="width:' + pct + '%"></i></div>';
+
+    el.growStages.innerHTML = [1, 2, 3].map(function (lv) {
+      var done = g.level >= lv;
+      var cls = 'grow-stage' + (g.level === lv ? ' is-current' : done ? ' is-done' : ' is-locked');
+      var cap = lv === 1 ? '기본' : lv === 2 ? '단짝' : '왕관';
+      return '<div class="' + cls + '">' +
+        '<span class="grow-stage-art">' + skinSvgCached(key, lv) + '</span>' +
+        '<b>Lv.' + lv + '</b><span class="grow-stage-cap">' + cap + '</span>' +
+        (done ? '<span class="grow-stage-check" aria-hidden="true">✓</span>' : '') +
+        '</div>';
+    }).join('');
+
+    el.growGrid.innerHTML = SKIN_LIST.filter(function (s) {
+      return isUnlocked(s.key);
+    }).map(function (s) {
+      var gg = growthOf(s.key);
+      var nn = growthNext(gg);
+      var active = s.key === key;
+      var levelTxt = gg.level >= 3 ? 'MAX 👑' : growthLabel(gg.level);
+      var count = gg.level >= 3 ? '🔥 ' + gg.streak + '연승' : gg.streak + ' / ' + nn.need + '연승';
+      return '<button class="grow-card' + (active ? ' is-active' : '') + (gg.level >= 3 ? ' is-max' : '') +
+        '" type="button" data-skin="' + s.key + '" aria-pressed="' + (active ? 'true' : 'false') +
+        '" aria-label="' + s.name + ' ' + levelTxt + (active ? ' 사용 중' : ' 장착하기') + '">' +
+        '<span class="grow-card-art">' + skinSvgCached(s.key, gg.level) + '</span>' +
+        '<b class="grow-card-name">' + s.name + '</b>' +
+        '<span class="grow-card-level">' + levelTxt + '</span>' +
+        '<span class="grow-card-bar"><i style="width:' + growthPercent(gg) + '%"></i></span>' +
+        '<span class="grow-card-count">' + count + '</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  /* the win sheet celebrates a growing capybara */
+  function showWinGrowth(info) {
+    if (!el.winGrow) return;
+    if (!info) {
+      el.winGrow.hidden = true;
+      return;
+    }
+    var title;
+    if (info.leveled && info.level === 3) title = '👑 최고 레벨! 황금 왕관을 얻었어요!';
+    else if (info.leveled) title = '🐥 레벨 업! 단짝 병아리가 합류했어요!';
+    else if (info.level >= 3) title = '🌱 무실수 클리어! 황금 왕관이 빛나요!';
+    else title = '🌱 무실수 클리어! 연승이 쌓였어요!';
+    var g = growthOf(info.key);
+    var next = growthNext(g);
+    var tail = next.done
+      ? '최고 레벨'
+      : (next.level === 2 ? '🐥 단짝까지 ' : '👑 왕관까지 ') + next.left + '판';
+    el.winGrowTitle.textContent = title;
+    el.winGrowStreak.textContent = '🔥 무실수 ' + info.streak + '연승 · ' + tail;
+    el.winGrow.dataset.level = String(info.level);
+    el.winGrow.hidden = false;
   }
 
   function showWinUnlocks(keys) {
@@ -1740,11 +2008,24 @@
     el.collectTabs.addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('.collect-tab') : null;
       if (!btn) return;
-      var tier = btn.dataset.tier === 'hard' ? 'hard' : 'easy';
-      if (tier === collectionTier) return;
-      collectionTier = tier;
+      var view = btn.dataset.tier === 'hard' ? 'hard' : btn.dataset.tier === 'grow' ? 'grow' : 'easy';
+      if (view === collectionTier) return;
+      collectionTier = view;
       renderCollection();
     });
+
+    if (el.growGrid) {
+      el.growGrid.addEventListener('click', function (e) {
+        var card = e.target.closest ? e.target.closest('.grow-card') : null;
+        if (!card) return;
+        var key = card.dataset.skin;
+        if (!key || key === stats.skins.active) return;
+        if (equipSkin(key)) {
+          toast('🌱 ' + skinByKey(key).name + ' 키우는 중!');
+          renderGrow();
+        }
+      });
+    }
 
     el.collectGrid.addEventListener('click', function (e) {
       var card = e.target.closest ? e.target.closest('.skin-card') : null;
@@ -1833,13 +2114,18 @@
     });
     el.btnReset.addEventListener('click', function () {
       var keep = { unlocked: stats.skins.unlocked.slice(), active: stats.skins.active };
+      var growth = stats.growth || {};
       stats = DEFAULT_STATS();
       stats.skins = keep;
+      /* 성장 단계도 한 번 얻으면 평생 남는다 */
+      stats.growth = growth;
       writeJSON(KEY.stats, stats);
       renderSettings();
       updateDailyBadge();
       updateCollectionBadge();
-      toast('기록을 초기화했어요 · 도감은 그대로');
+      applySkin();
+      renderGrow();
+      toast('기록을 초기화했어요 · 도감과 성장은 그대로');
     });
 
     document.addEventListener('keydown', function (e) {
@@ -1950,6 +2236,12 @@
     el.btnCollection = $('#btnCollection');
     el.collectionCount = $('#collectionCount');
     el.collectSummary = $('#collectSummary');
+    el.collectTitle = $('#collectionTitle');
+    el.collectPanel = $('#collectPanel');
+    el.growPanel = $('#growPanel');
+    el.growHero = $('#growHero');
+    el.growStages = $('#growStages');
+    el.growGrid = $('#growGrid');
     el.collectTabs = $('#collectTabs');
     el.collectBar = $('#collectBar');
     el.collectBarFill = $('#collectBarFill');
@@ -1958,6 +2250,9 @@
     el.btnCloseCollection = $('#btnCloseCollection');
     el.winUnlock = $('#winUnlock');
     el.unlockList = $('#unlockList');
+    el.winGrow = $('#winGrow');
+    el.winGrowTitle = $('#winGrowTitle');
+    el.winGrowStreak = $('#winGrowStreak');
     el.btnUseUnlock = $('#btnUseUnlock');
     el.btnSeeUnlock = $('#btnSeeUnlock');
   }
@@ -2053,6 +2348,18 @@
       renderCollection();
       openSheet('sheetCollection');
     },
+    openGrow: function () {
+      collectionTier = 'grow';
+      renderCollection();
+      openSheet('sheetCollection');
+    },
+    renderGrow: renderGrow,
+    growthOf: function (key) {
+      var g = growthOf(key || stats.skins.active);
+      return { level: g.level, streak: g.streak };
+    },
+    growthLevel: growthLevel,
+    showWinGrowth: showWinGrowth,
     setStats: function (patch) {
       stats = merge(stats, patch);
       normalizeStats();

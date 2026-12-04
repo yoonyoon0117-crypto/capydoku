@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=8">
 </head>
 <body>
   <div class="app" id="app">
@@ -122,6 +122,10 @@
         <div><b id="winBest">–</b><span>최고 기록</span></div>
         <div><b id="winStreak">–</b><span>연속 일수</span></div>
       </div>
+      <div class="win-grow" id="winGrow" hidden>
+        <p class="win-grow-title" id="winGrowTitle">🌱 무실수 클리어! 연승이 쌓였어요!</p>
+        <p class="win-grow-streak" id="winGrowStreak">🔥 무실수 1연승</p>
+      </div>
       <div class="win-unlock" id="winUnlock" hidden>
         <p class="unlock-title">🎉 새 카피바라 해금!</p>
         <div class="unlock-list" id="unlockList"></div>
@@ -140,16 +144,26 @@
       <div class="sheet-grab" aria-hidden="true"></div>
       <button class="sheet-close" id="btnCloseCollection" type="button" aria-label="닫기">✕</button>
       <h2 id="collectionTitle">🏆 카피바라 도감</h2>
-      <div class="collect-tabs" id="collectTabs" role="tablist" aria-label="도감 레벨">
+      <div class="collect-tabs" id="collectTabs" role="tablist" aria-label="도감 보기">
         <button class="collect-tab active" type="button" role="tab" data-tier="easy" aria-selected="true">🧸 쉬운 레벨</button>
         <button class="collect-tab" type="button" role="tab" data-tier="hard" aria-selected="false" tabindex="-1">🔥 어려운 레벨</button>
+        <button class="collect-tab" type="button" role="tab" data-tier="grow" aria-selected="false" tabindex="-1">🌱 키우기</button>
       </div>
-      <p class="collect-summary" id="collectSummary">수집 현황 <b>1 / 7</b> · 쉬운 레벨 클리어 0판</p>
-      <div class="collect-bar" id="collectBar" role="progressbar" aria-valuemin="0" aria-valuemax="7" aria-valuenow="1" aria-label="쉬운 레벨 도감 수집 진행">
-        <i id="collectBarFill"></i>
+      <div class="collect-panel" id="collectPanel">
+        <p class="collect-summary" id="collectSummary">수집 현황 <b>1 / 7</b> · 쉬운 레벨 클리어 0판</p>
+        <div class="collect-bar" id="collectBar" role="progressbar" aria-valuemin="0" aria-valuemax="7" aria-valuenow="1" aria-label="쉬운 레벨 도감 수집 진행">
+          <i id="collectBarFill"></i>
+        </div>
+        <div class="collect-grid" id="collectGrid"></div>
+        <p class="sheet-note" id="collectNote">해금한 카피바라는 눌러서 바로 장착할 수 있어요.</p>
       </div>
-      <div class="collect-grid" id="collectGrid"></div>
-      <p class="sheet-note" id="collectNote">해금한 카피바라는 눌러서 바로 장착할 수 있어요.</p>
+      <div class="grow-panel" id="growPanel" hidden>
+        <div class="grow-hero" id="growHero" data-level="1"></div>
+        <div class="grow-stages" id="growStages"></div>
+        <p class="grow-tip">실수 없이 클리어하면 연승이 쌓여요 · 3연승에 🐥 단짝, 5연승에 👑 황금 왕관</p>
+        <p class="grow-grid-title">내가 키우는 카피바라 · 눌러서 교체</p>
+        <div class="grow-grid" id="growGrid"></div>
+      </div>
     </section>
 
     <section class="sheet" id="sheetSeeds" role="dialog" aria-modal="true" aria-labelledby="seedsTitle" hidden>
@@ -172,7 +186,7 @@
     </section>
   </div>
 
-  <script src="./engine.js?v=7"></script>
-  <script src="./app.js?v=7"></script>
+  <script src="./engine.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>

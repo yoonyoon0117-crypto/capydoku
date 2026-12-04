@@ -156,12 +156,12 @@ try {
     await page.locator('.diff').allTextContents(),
     ['초급5×5', '쉬움6×6']
   );
-  assert.strictEqual(await page.getAttribute('link[rel="stylesheet"]', 'href'), './styles.css?v=7');
+  assert.strictEqual(await page.getAttribute('link[rel="stylesheet"]', 'href'), './styles.css?v=8');
   assert.deepStrictEqual(
     await page.evaluate(() => [...document.querySelectorAll('script[src]')].map((s) => s.getAttribute('src'))),
-    ['./engine.js?v=7', './app.js?v=7']
+    ['./engine.js?v=8', './app.js?v=8']
   );
-  step('page loads', 'title, brand, 6×6 board, 3 tangerines, ?v=7 assets');
+  step('page loads', 'title, brand, 6×6 board, 3 tangerines, ?v=8 assets');
 
   // 1b. 도감 버튼은 해금 수를 배지로 보여준다
   {
@@ -423,7 +423,7 @@ try {
     await page.locator('#btnCollection').click();
     await page.waitForTimeout(350);
     assert.ok(await page.locator('#sheetCollection:not([hidden])').count(), '도감 sheet opens');
-    assert.strictEqual(await page.locator('.collect-tab').count(), 2, 'the sheet has two tier tabs');
+    assert.strictEqual(await page.locator('.collect-tab').count(), 3, 'the sheet has two book tabs and the grow tab');
     assert.ok(await page.locator('.collect-tab[data-tier="easy"].active').count(), 'it opens on the tier being played (easy)');
     assert.strictEqual(await page.locator('.skin-card').count(), 7, 'the easy book lists seven capybaras');
     assert.strictEqual(await page.locator('.skin-card.is-unlocked').count(), 2);
@@ -537,6 +537,11 @@ try {
     const kept = await page.evaluate(() => window.__capydoku.unlockedSkins());
     assert.ok(kept.includes('onsen') && kept.includes('clover'), `unlocked capybaras survive a reset: ${kept}`);
     assert.strictEqual(await page.evaluate(() => window.__capydoku.activeSkin()), 'onsen', 'the equipped capybara is kept');
+    assert.deepStrictEqual(
+      await page.evaluate(() => window.__capydoku.growthOf('default')),
+      { level: 1, streak: 1 },
+      'growth survives a reset too'
+    );
     await page.locator('#btnCloseSettings').click();
     await page.waitForTimeout(200);
     step('reset keeps 도감', kept.length + ' skins kept');
@@ -578,6 +583,234 @@ try {
     await page.locator('#btnCloseCollection').click();
     await page.waitForTimeout(200);
     step('어려운 도감 해금', names.join(', '));
+  }
+
+  // 11f. 🌱 키우기 — 실수 없는 연승으로 카피바라가 자란다 (v8)
+  {
+    const growthOf = (key) => page.evaluate((k) => window.__capydoku.growthOf(k), key);
+    const clearFlawless = async (key = 'beginner') => {
+      await page.evaluate((k) => {
+        const api = window.__capydoku;
+        api.settings.mode = 'place';
+        api.startPuzzle(k, false);
+        const s = api.state;
+        for (let r = 0; r < s.size; r++) api.tapCell(r * s.size + s.solution[r]);
+      }, key);
+      await page.waitForFunction(() => !document.getElementById('sheetWin').hidden, null, { timeout: 6000 });
+      await page.waitForTimeout(450);
+    };
+    const makeMistake = async () => {
+      const out = await page.evaluate(() => {
+        const api = window.__capydoku;
+        api.settings.mode = 'place';
+        api.startPuzzle('beginner', false);
+        const s = api.state;
+        api.tapCell((s.solution[0] + 1) % s.size);
+        return { lost: api.state.lost, seeds: api.state.seeds };
+      });
+      await page.waitForTimeout(250);
+      return out;
+    };
+
+    // the flawless 7×7 in 11e already started the onsen streak
+    assert.deepStrictEqual(await growthOf('onsen'), { level: 1, streak: 1 }, 'a flawless clear starts the equipped capybara\'s streak');
+
+    // the third tab in the 도감
+    await page.locator('#btnCollection').click();
+    await page.waitForTimeout(320);
+    const growTab = page.locator('.collect-tab[data-tier="grow"]');
+    assert.strictEqual(await growTab.count(), 1, 'the sheet has a 🌱 키우기 tab');
+    assert.ok((await growTab.textContent()).includes('키우기'));
+    await growTab.click();
+    await page.waitForTimeout(320);
+    assert.ok(await page.locator('#growPanel:not([hidden])').count(), 'the grow panel opens');
+    assert.ok(await page.locator('#collectPanel[hidden]').count(), 'the skin grid steps aside');
+    assert.strictEqual(await page.locator('#collectionTitle').textContent(), '🌱 카피바라 키우기');
+    assert.strictEqual(await growTab.getAttribute('aria-selected'), 'true');
+    assert.strictEqual(await page.locator('.grow-hero-name').textContent(), '수건 온천 카피바라');
+    assert.strictEqual(await page.locator('.grow-hero-level').textContent(), 'Lv.1 기본');
+    const heroStreak = await page.locator('.grow-hero-streak').textContent();
+    assert.ok(heroStreak.includes('현재 무실수') && heroStreak.includes('1'), `hero streak: ${heroStreak}`);
+    assert.ok((await page.locator('.grow-hero-next').textContent()).includes('2판'), 'two more flawless clears for the buddy');
+    assert.strictEqual(await page.locator('.grow-stage').count(), 3, 'three stages are previewed');
+    assert.strictEqual(await page.locator('.grow-stage.is-current').count(), 1);
+    assert.strictEqual(await page.locator('.grow-stage.is-locked').count(), 2);
+    assert.strictEqual(await page.locator('.grow-stage.is-locked svg').count(), 2, 'the locked stages are greyed');
+    const unlockedNow = await page.evaluate(() => window.__capydoku.unlockedSkins().length);
+    assert.strictEqual(await page.locator('.grow-card').count(), unlockedNow, 'every unlocked capybara is in the grow grid');
+    assert.ok(await page.locator('.grow-card[data-skin="onsen"].is-active').count(), 'the equipped capybara is marked');
+    assert.ok((await page.locator('.grow-grid-title').textContent()).includes('눌러서 교체'));
+    step('🌱 키우기 tab', '3 tabs · hero · 3 stages · ' + unlockedNow + ' capybaras');
+
+    // tapping another card equips it at once — growth is per skin
+    await page.locator('.grow-card[data-skin="default"]').click();
+    await page.waitForTimeout(320);
+    assert.strictEqual(await page.evaluate(() => window.__capydoku.activeSkin()), 'default', 'tapping a grow card equips it');
+    assert.strictEqual(await page.locator('.grow-hero-name').textContent(), '기본 귤 카피바라');
+    assert.strictEqual(await page.locator('.grow-card[data-skin="default"].is-active').count(), 1);
+    assert.ok(await page.locator('.mode[data-mode="place"] .capi[data-skin="default"]').count(), 'the board button switches with it');
+    assert.deepStrictEqual(await growthOf('default'), { level: 1, streak: 1 }, 'the session\'s first flawless clear sits on this capybara');
+    assert.deepStrictEqual(await growthOf('perfect'), { level: 1, streak: 0 }, 'a capybara that has not cleared anything starts at Lv.1 with no streak');
+    assert.deepStrictEqual(await growthOf('onsen'), { level: 1, streak: 1 }, 'the other capybara keeps its own streak');
+    await page.locator('#btnCloseCollection').click();
+    await page.waitForTimeout(200);
+
+    // a lost tangerine breaks the streak but keeps the level
+    const miss = await makeMistake();
+    assert.strictEqual(miss.seeds, 2, 'the mistake cost a tangerine');
+    assert.deepStrictEqual(await growthOf('default'), { level: 1, streak: 0 }, 'a mistake resets the streak');
+    assert.ok((await page.locator('#toast').textContent()).includes('무실수 연승 끊김'), 'the toast says the streak broke');
+    step('mistake resets streak', '1연승 → 0, level kept');
+
+    // the first flawless clear of a new streak
+    await clearFlawless();
+    assert.deepStrictEqual(await growthOf('default'), { level: 1, streak: 1 }, 'a mistake-free clear adds one');
+    assert.ok(await page.locator('#winGrow:not([hidden])').count(), 'the win sheet celebrates the streak');
+    assert.strictEqual(await page.locator('#winGrowTitle').textContent(), '🌱 무실수 클리어! 연승이 쌓였어요!');
+    const winStreak1 = await page.locator('#winGrowStreak').textContent();
+    assert.ok(winStreak1.includes('무실수 1연승') && winStreak1.includes('단짝까지 2판'), `win streak: ${winStreak1}`);
+    step('무실수 연승', '1연승 · next level in 2');
+    await page.locator('#btnCloseWin').click();
+    await page.waitForTimeout(150);
+
+    // three flawless clears in a row → Lv.2 (단짝 병아리)
+    await clearFlawless();
+    assert.deepStrictEqual(await growthOf('default'), { level: 1, streak: 2 }, 'second flawless clear in a row');
+    await page.locator('#btnCloseWin').click();
+    await page.waitForTimeout(150);
+    await clearFlawless();
+    assert.deepStrictEqual(await growthOf('default'), { level: 2, streak: 3 }, 'third flawless clear reaches Lv.2');
+    assert.strictEqual(await page.locator('#winGrowTitle').textContent(), '🐥 레벨 업! 단짝 병아리가 합류했어요!');
+    assert.strictEqual(await page.locator('#winGrow').getAttribute('data-level'), '2');
+    assert.strictEqual(await page.locator('#winCapi svg[data-lv="2"]').count(), 1, 'the win sheet shows the new buddy');
+    assert.ok(await page.locator('#winCapi .grow-buddy').count(), 'a chick buddy is drawn on the capybara');
+    fs.mkdirSync(DOWNLOADS, { recursive: true });
+    await page.screenshot({ path: '/workspace/tmp/hamdoku/v8-levelup.png' });
+    step('Lv.2 단짝', '3연승 · chick buddy joins');
+
+    // the level is permanent: a later mistake only drops the streak
+    await page.locator('#btnCloseWin').click();
+    await page.waitForTimeout(150);
+    await makeMistake();
+    assert.deepStrictEqual(await growthOf('default'), { level: 2, streak: 0 }, 'Lv.2 survives the mistake');
+    const boardBuddy = await page.evaluate(() => {
+      const api = window.__capydoku;
+      const s = api.state;
+      api.tapCell(0 * s.size + s.solution[0]);
+      return document.querySelectorAll('#board .grow-buddy').length;
+    });
+    assert.ok(boardBuddy >= 1, 'board capybaras keep the buddy after a mistake');
+    step('Lv.2 kept', 'mistake → streak 0, level stays 2');
+
+    // five flawless clears → Lv.3 (황금 왕관)
+    for (let i = 0; i < 5; i++) {
+      await clearFlawless();
+      if (i === 2) assert.deepStrictEqual(await growthOf('default'), { level: 2, streak: 3 }, 'streak 3 at Lv.2 is not a level-up');
+      if (i < 4) {
+        await page.locator('#btnCloseWin').click();
+        await page.waitForTimeout(120);
+      }
+    }
+    assert.deepStrictEqual(await growthOf('default'), { level: 3, streak: 5 }, 'five flawless clears reach Lv.3');
+    assert.strictEqual(await page.locator('#winGrowTitle').textContent(), '👑 최고 레벨! 황금 왕관을 얻었어요!');
+    assert.strictEqual(await page.locator('#winGrow').getAttribute('data-level'), '3');
+    assert.ok(await page.locator('#winCapi .grow-buddy').count() && await page.locator('#winCapi .grow-crown').count(), 'buddy + crown at Lv.3');
+    const savedGrowth = await page.evaluate(() => JSON.parse(localStorage.getItem('capydoku.stats.v1')).growth);
+    assert.deepStrictEqual(savedGrowth.default, { level: 3, streak: 5 }, 'growth is saved inside capydoku.stats.v1');
+    step('Lv.3 왕관', '5연승 · golden crown');
+
+    // board screenshot with the Lv.3 capybara
+    await page.locator('#btnCloseWin').click();
+    await page.waitForTimeout(200);
+    await page.evaluate(() => {
+      const api = window.__capydoku;
+      api.settings.mode = 'place';
+      api.startPuzzle('easy', false);
+      const s = api.state;
+      for (const row of [0, 2, 4]) api.tapCell(row * s.size + s.solution[row]);
+    });
+    await page.waitForTimeout(400);
+    assert.ok(await page.locator('#board .capi[data-lv="3"]').count(), 'the board wears the crown');
+    await page.screenshot({ path: path.join(DOWNLOADS, 'capydoku-v8-board.png') });
+    step('screenshot board', 'downloads/capydoku-v8-board.png');
+
+    // grow tab at Lv.3
+    await page.locator('#btnCollection').click();
+    await page.waitForTimeout(320);
+    await page.locator('.collect-tab[data-tier="grow"]').click();
+    await page.waitForTimeout(400);
+    assert.strictEqual(await page.locator('.grow-hero-level').textContent(), 'Lv.3 왕관');
+    assert.strictEqual(await page.locator('.grow-hero').getAttribute('data-level'), '3');
+    assert.ok((await page.locator('.grow-hero-next').textContent()).includes('최고 레벨'));
+    assert.strictEqual(await page.locator('.grow-stage.is-current').count(), 1);
+    assert.strictEqual(await page.locator('.grow-stage.is-locked').count(), 0, 'every stage is earned');
+    assert.strictEqual(await page.evaluate(() => document.querySelector('.grow-hero-bar i').style.width), '100%');
+    assert.strictEqual(await page.locator('.grow-card[data-skin="default"] .grow-card-level').textContent(), 'MAX 👑');
+    assert.ok(await page.locator('.grow-card[data-skin="default"].is-max').count(), 'the maxed card gets the golden trim');
+    assert.strictEqual(await page.locator('.grow-card[data-skin="onsen"] .grow-card-level').textContent(), 'Lv.1 기본', 'other capybaras stay where they are');
+    await page.screenshot({ path: path.join(DOWNLOADS, 'capydoku-v8-grow-tab.png') });
+    step('screenshot grow tab', 'downloads/capydoku-v8-grow-tab.png');
+
+    // the 도감 cards show the same stage
+    await page.locator('.collect-tab[data-tier="easy"]').click();
+    await page.waitForTimeout(300);
+    assert.strictEqual(await page.locator('.skin-card[data-skin="default"] .skin-lv').textContent(), '👑 MAX');
+    assert.ok(await page.locator('.skin-card[data-skin="default"].is-max').count(), 'the collection card is gold-trimmed');
+    assert.strictEqual(await page.locator('.skin-card[data-skin="clover"] .skin-lv').textContent(), 'Lv.1');
+    await page.locator('#btnCloseCollection').click();
+    await page.waitForTimeout(200);
+    step('도감 stage badges', 'default MAX 👑 · others Lv.1');
+
+    // a flawed clear never advances the streak
+    await makeMistake();
+    await page.evaluate(() => {
+      const api = window.__capydoku;
+      const s = api.state;
+      for (let r = 0; r < s.size; r++) api.tapCell(r * s.size + s.solution[r]);
+    });
+    await page.waitForFunction(() => !document.getElementById('sheetWin').hidden, null, { timeout: 6000 });
+    await page.waitForTimeout(350);
+    assert.deepStrictEqual(await growthOf('default'), { level: 3, streak: 0 }, 'a clear with a mistake keeps the level and no streak');
+    assert.ok(await page.locator('#winGrow[hidden]').count(), 'no growth banner on a flawed clear');
+    await page.locator('#btnCloseWin').click();
+    await page.waitForTimeout(150);
+
+    // reload keeps every stage
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForFunction(() => !!window.__capydoku?.state);
+    await page.waitForTimeout(350);
+    assert.deepStrictEqual(await growthOf('default'), { level: 3, streak: 0 }, 'level survives a reload');
+    assert.strictEqual(await page.locator('#brandBadge .capi[data-lv="3"]').count(), 1, 'the header badge wears the crown after reload');
+    step('growth persistence', 'reload keeps Lv.3');
+
+    // an older save without growth still loads and keeps every unlock
+    {
+      await page.evaluate(() => {
+        localStorage.setItem('capydoku.stats.v1', JSON.stringify({
+          cleared: 9,
+          best: { easy: 60000 },
+          streak: 0,
+          dailyDone: {},
+          perfectClears: 2,
+          longClears: 0,
+          sizeClears: { 6: 9 },
+          perfectByTier: { easy: 2, hard: 0 },
+          skins: { unlocked: ['default', 'onsen', 'clover'], active: 'onsen' }
+        }));
+      });
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForFunction(() => !!window.__capydoku?.state);
+      await page.waitForTimeout(300);
+      assert.deepStrictEqual(await growthOf('onsen'), { level: 1, streak: 0 }, 'an old save starts growth at Lv.1');
+      const keptUnlocks = await page.evaluate(() => window.__capydoku.unlockedSkins());
+      for (const key of ['default', 'onsen', 'clover']) {
+        assert.ok(keptUnlocks.includes(key), `the older save keeps ${key}: ${keptUnlocks}`);
+      }
+      assert.strictEqual(await page.evaluate(() => window.__capydoku.stats.cleared), 9, 'and every clear');
+      const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('capydoku.stats.v1')));
+      assert.ok(stored.growth && typeof stored.growth === 'object', 'growth is added without dropping the old keys');
+      step('old save migration', 'no growth → Lv.1, unlocks kept');
+    }
   }
 
   // 12. 8×8 play screenshot, light and dark
@@ -746,8 +979,8 @@ try {
         text: await res.text()
       };
     });
-    assert.ok(sw.caches.includes('capydoku-v7'), `cache should be capydoku-v7: ${sw.caches}`);
-    assert.match(sw.text, /VERSION = 7/, 'sw.js carries version 7');
+    assert.ok(sw.caches.includes('capydoku-v8'), `cache should be capydoku-v8: ${sw.caches}`);
+    assert.match(sw.text, /VERSION = 8/, 'sw.js carries version 8');
     assert.match(sw.text, /self\.skipWaiting\(\)/, 'install takes over immediately');
     assert.match(sw.text, /self\.clients\.claim\(\)/, 'activate claims the open page');
     assert.match(sw.text, /function networkFirst/, 'shell files are network-first');
